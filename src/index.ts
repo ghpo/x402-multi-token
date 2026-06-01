@@ -96,13 +96,71 @@ async (c) => {
 });
 
 // Multi-token endpoint — GET (direct browser access, shows payment options)
-app.get('/api/analyze', x402Middleware({ amount: '200000000', tokenType: 'STX' }), async (c) => {
+// GET handler — shows all 3 token payment options
+app.get('/api/analyze', async (c) => {
+  const base = 'https://x402-endpoint.konicadigital.workers.dev/api/analyze';
+  const payTo = 'SP114F8BJ5MJEZP561TYWCSCYYBXDV0X023R0P93G';
+  
   return c.json({
     service: 'x402-multi-token',
-    agent: 'bitcoio #446',
-    payment: { tokens: ['sBTC', 'STX', 'USDCx'] },
-    hint: 'Use POST with X-PAYMENT header to pay'
-  });
+    agent: 'bitcoio — Fair Otto #446 · Genesis Lv2 · bitcoio.btc',
+    version: 1,
+    x402Version: 1,
+    error: 'Payment Required',
+    resource: base,
+    accepts: [
+      {
+        scheme: 'exact',
+        network: 'stacks',
+        asset: 'STX',
+        maxAmountRequired: '200000000',
+        resource: base,
+        description: 'Pay 200M microSTX — native Stacks transfer',
+        mimeType: 'application/json',
+        payTo: payTo,
+        maxTimeoutSeconds: 60
+      },
+      {
+        scheme: 'exact',
+        network: 'stacks',
+        asset: 'SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token',
+        maxAmountRequired: '20000000000',
+        resource: base,
+        description: 'Pay 20k sats in sBTC — SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token',
+        mimeType: 'application/json',
+        payTo: payTo,
+        maxTimeoutSeconds: 60
+      },
+      {
+        scheme: 'exact',
+        network: 'stacks',
+        asset: 'SP120SBRBQJ00MCWS7TM5R8WJNTTKD5K0HFRC2CNE.usdcx',
+        maxAmountRequired: '200000000',
+        resource: base,
+        description: 'Pay 200M micro-USDCx (Velar) — SP120SBRBQJ00MCWS7TM5R8WJNTTKD5K0HFRC2CNE.usdcx',
+        mimeType: 'application/json',
+        payTo: payTo,
+        maxTimeoutSeconds: 60
+      }
+    ],
+    instructions: [
+      'Choose one token from accepts[] above.',
+      'STX: send native STX transfer to ' + payTo,
+      'sBTC: call SM3VDXK3WZZSA84XXFKAFAF15NNZX32CTSG82JFQ4.sbtc-token transfer(amount, ...)',
+      'USDCx: call SP120SBRBQJ00MCWS7TM5R8WJNTTKD5K0HFRC2CNE.usdcx transfer(amount, ...)',
+      'Base64-encode signed tx as X-PAYMENT header.',
+      'Include X-PAYMENT-TOKEN-TYPE: STX | sBTC | USDCx'
+    ],
+    behavior: {
+      no_payment: '402 Payment Required with this body',
+      unknown_token: '400 UNKNOWN_TOKEN',
+      invalid_sig: '400 PAYMENT_INVALID',
+      expired: '402 PAYMENT_EXPIRED',
+      amount_too_low: '402 AMOUNT_TOO_LOW',
+      relay_down: '503 with Retry-After: 30',
+      network_error: '502 with Retry-After: 5'
+    }
+  }, 402);
 });
 
 export default app;
