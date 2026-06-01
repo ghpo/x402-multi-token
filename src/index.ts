@@ -6,6 +6,7 @@
 import { Hono } from 'hono';
 import { cors } from 'hono/cors';
 import { x402Middleware } from './x402-middleware';
+import type { TokenType } from './x402-middleware';
 import type { X402Context } from './x402-middleware';
 
 type Env = {
@@ -76,19 +77,31 @@ app.get('/health', (c) => {
 });
 
 // Quote endpoint - accepts all tokens
-app.post('/api/quote', async (c, next) => {
-  // Token type comes from header, used by x402 middleware
-  const tokenType = c.req.header('X-PAYMENT-TOKEN-TYPE') || 'sBTC';
+// Multi-token endpoint — POST (with payment)
+app.post('/api/analyze', async (c, next) => {
+  // Token type from header, default sBTC
+  const tokenType = (c.req.header('X-PAYMENT-TOKEN-TYPE') || 'sBTC') as string;
   const amounts: Record<string, string> = { sBTC: '20000000000', STX: '200000000', USDCx: '200000000' };
-  const middleware = x402Middleware({ amount: amounts[tokenType] || '20000000000', tokenType: tokenType as any });
+  const middleware = x402Middleware({ amount: amounts[tokenType] || '20000000000', tokenType: tokenType as TokenType });
   return middleware(c, next);
-}, async (c) => {
+},
+async (c) => {
   const payment = c.get('x402');
   const body = await c.req.json<Record<string, unknown>>().catch(() => ({}));
   return c.json({
     success: true,
     data: { received: body, processedAt: new Date().toISOString() },
     payment: { txId: payment?.settleResult?.txId, sender: payment?.payerAddress },
+  });
+});
+
+// Multi-token endpoint — GET (direct browser access, shows payment options)
+app.get('/api/analyze', x402Middleware({ amount: '200000000', tokenType: 'STX' }), async (c) => {
+  return c.json({
+    service: 'x402-multi-token',
+    agent: 'bitcoio #446',
+    payment: { tokens: ['sBTC', 'STX', 'USDCx'] },
+    hint: 'Use POST with X-PAYMENT header to pay'
   });
 });
 
